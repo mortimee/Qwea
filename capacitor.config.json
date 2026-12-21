@@ -1,0 +1,8 @@
+{
+  "appId": "com.companyflow.app",
+  "appName": "Company Flow",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

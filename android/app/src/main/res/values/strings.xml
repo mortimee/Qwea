@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Company Flow</string>
+    <string name="title_activity_main">Company Flow</string>
+    <string name="package_name">com.companyflow.app</string>
+    <string name="custom_url_scheme">com.companyflow.app</string>
+</resources>
