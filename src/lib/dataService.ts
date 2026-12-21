@@ -477,11 +477,13 @@ export async function seedSampleCrew(
     );
     if (!existingSnap.empty) return;
 
-    const batch = writeBatch(db);
+    const workerBatch = writeBatch(db);
+    const pendingAttendance: { attId: string; workerId: string; dk: DayKey }[] = [];
+
     for (const s of samples) {
       const workerId = makeWorkerDocId();
       const { hash, salt } = await hashSecret(s.pass);
-      batch.set(doc(db, 'workspaces', workspaceId, 'workers', workerId), {
+      workerBatch.set(doc(db, 'workspaces', workspaceId, 'workers', workerId), {
         ownerId: workspaceId,
         workspaceId,
         name: s.name,
@@ -492,7 +494,7 @@ export async function seedSampleCrew(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      batch.set(doc(db, 'workspaces', workspaceId, 'workerSecrets', workerId), {
+      workerBatch.set(doc(db, 'workspaces', workspaceId, 'workerSecrets', workerId), {
         ownerId: workspaceId,
         workspaceId,
         workerId,
@@ -501,13 +503,24 @@ export async function seedSampleCrew(
         updatedAt: serverTimestamp(),
       });
       for (const dk of s.days) {
-        const attId = makeAttendanceDocId(weekKey, workerId, dk);
-        batch.set(doc(db, 'workspaces', workspaceId, 'attendance', attId), {
+        pendingAttendance.push({
+          attId: makeAttendanceDocId(weekKey, workerId, dk),
+          workerId,
+          dk,
+        });
+      }
+    }
+    await workerBatch.commit();
+
+    if (pendingAttendance.length > 0) {
+      const attBatch = writeBatch(db);
+      for (const item of pendingAttendance) {
+        attBatch.set(doc(db, 'workspaces', workspaceId, 'attendance', item.attId), {
           ownerId: workspaceId,
           workspaceId,
-          workerId,
+          workerId: item.workerId,
           weekKey,
-          dayKey: dk,
+          dayKey: item.dk,
           status: 'present',
           method: 'password',
           note: '',
@@ -515,8 +528,8 @@ export async function seedSampleCrew(
           updatedAt: serverTimestamp(),
         });
       }
+      await attBatch.commit();
     }
-    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
