@@ -29,7 +29,7 @@ export function AuthGate() {
       <header className="w-full border-b border-slate-200 bg-white">
         <div className="max-w-[1280px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <span className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            WorkLine
+            Company Flow
           </span>
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
             <span className="whitespace-nowrap shrink-0">Worker Lineup</span>

@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('WorkLine ErrorBoundary caught:', error, info);
+    console.error('Company Flow ErrorBoundary caught:', error, info);
   }
 
   public render(): ReactNode {

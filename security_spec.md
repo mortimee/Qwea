@@ -1,4 +1,4 @@
-# WorkLine Security Specification
+# Company Flow Security Specification
 
 ## 1. Data Invariants
 1. **Strict Workspace Ownership**: Every workspace document (`/workspaces/{workspaceId}`) is owned exclusively by the boss whose Firebase Auth UID equals `workspaceId` and `ownerId`. Only that verified owner (`email_verified == true`) can read or write any document inside that workspace.

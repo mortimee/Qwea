@@ -336,7 +336,7 @@ export default function App() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#f6f7f9] flex items-center justify-center p-6">
-        <p className="text-sm text-slate-500">Loading WorkLine...</p>
+        <p className="text-sm text-slate-500">Loading Company Flow...</p>
       </div>
     );
   }
@@ -376,7 +376,7 @@ export default function App() {
       {/* Slim Top Bar (Strict 3-Zone Contract) */}
       <header className="no-print h-14 px-5 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0">
         <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-          WorkLine
+          Company Flow
         </span>
 
         {/* Mobile pane switcher */}
