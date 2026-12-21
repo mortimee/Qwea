@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A boss's private workspace holding business settings, currency, and optional boss desk passcode hash.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the boss who owns this workspace.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Display name of the workshop, site, or company.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bossName": {
+          "type": "string",
+          "description": "Display name of the boss managing the workspace.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency symbol or short code for wage calculations.",
+          "enum": ["$", "KSh", "£", "€", "₦", "R", "UGX", "TSh"]
+        },
+        "deskPasscodeHash": {
+          "type": "string",
+          "description": "Optional PBKDF2-SHA256 hex digest for locking the boss desk.",
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]*$"
+        },
+        "deskPasscodeSalt": {
+          "type": "string",
+          "description": "Optional hex salt for the boss desk passcode.",
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was last updated."
+        }
+      },
+      "required": ["ownerId", "businessName", "bossName", "currency", "createdAt", "updatedAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Public roster entry for a worker lined up in the workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning boss.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the worker.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "workingNumber": {
+          "type": "string",
+          "description": "Unique working number assigned by the boss (e.g. W-001 or 104).",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9\\-_]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Job title or trade.",
+          "maxLength": 40
+        },
+        "dailyRate": {
+          "type": "number",
+          "description": "Wage paid per full working day."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the worker is currently active on the lineup."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker was last edited."
+        }
+      },
+      "required": ["ownerId", "workspaceId", "name", "workingNumber", "role", "dailyRate", "active", "createdAt", "updatedAt"]
+    },
+    "WorkerSecret": {
+      "title": "WorkerSecret",
+      "description": "Isolated credential record holding only the salted PBKDF2 password hash for a worker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning boss.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Matching worker document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "PBKDF2-SHA256 hex digest of the worker's password.",
+          "minLength": 64,
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Random per-worker hex salt.",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the password was last set."
+        }
+      },
+      "required": ["ownerId", "workspaceId", "workerId", "passwordHash", "passwordSalt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily Monday through Saturday check-in record for a worker in a specific week.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning boss.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Worker document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekKey": {
+          "type": "string",
+          "description": "ISO Monday date key representing the work week (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dayKey": {
+          "type": "string",
+          "description": "Working day within the week (Monday to Saturday).",
+          "enum": ["mon", "tue", "wed", "thu", "fri", "sat"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Daily attendance status.",
+          "enum": ["present", "half_day", "absent"]
+        },
+        "method": {
+          "type": "string",
+          "description": "How attendance was recorded.",
+          "enum": ["password", "boss_manual"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional boss note for this day.",
+          "maxLength": 160
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the daily check-in."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last modified."
+        }
+      },
+      "required": ["ownerId", "workspaceId", "workerId", "weekKey", "dayKey", "status", "method", "note", "checkedInAt", "updatedAt"]
+    },
+    "WeeklyPayrollEntry": {
+      "title": "WeeklyPayrollEntry",
+      "description": "Weekly wage adjustment, calculated totals, and payout status for a worker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning boss.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Worker document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekKey": {
+          "type": "string",
+          "description": "ISO Monday date key representing the work week (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "daysWorked": {
+          "type": "number",
+          "description": "Total full-day equivalents worked (0 to 6)."
+        },
+        "dailyRateSnapshot": {
+          "type": "number",
+          "description": "Worker daily rate captured when saved or paid."
+        },
+        "basePay": {
+          "type": "number",
+          "description": "Days worked multiplied by daily rate."
+        },
+        "bonus": {
+          "type": "number",
+          "description": "Overtime or bonus added by the boss."
+        },
+        "deductions": {
+          "type": "number",
+          "description": "Advances or deductions subtracted by the boss."
+        },
+        "netPay": {
+          "type": "number",
+          "description": "Final net weekly wage."
+        },
+        "paid": {
+          "type": "boolean",
+          "description": "Whether the boss has marked this week as paid."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payroll memo.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was last updated."
+        }
+      },
+      "required": ["ownerId", "workspaceId", "workerId", "weekKey", "daysWorked", "dailyRateSnapshot", "basePay", "bonus", "deductions", "netPay", "paid", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Boss workspace configuration document keyed by owner UID."
+    },
+    "/workspaces/{workspaceId}/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Public roster of workers lined up in the boss's workspace."
+    },
+    "/workspaces/{workspaceId}/workerSecrets/{workerId}": {
+      "schema": { "$ref": "#/entities/WorkerSecret" },
+      "description": "Isolated salted password hashes for daily worker check-in."
+    },
+    "/workspaces/{workspaceId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily Monday–Saturday attendance records keyed deterministically by weekKey_workerId_dayKey."
+    },
+    "/workspaces/{workspaceId}/weeklyPayrollEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/WeeklyPayrollEntry" },
+      "description": "Weekly wage calculations and payment status keyed deterministically by weekKey_workerId."
+    }
+  }
+}

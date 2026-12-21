@@ -1,0 +1,300 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Security Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWeekKey(key) {
+      return key is string
+        && key.size() == 10
+        && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidHex(val, minLen, maxLen) {
+      return val is string
+        && val.size() >= minLen
+        && val.size() <= maxLen
+        && val.matches('^[a-f0-9]+$');
+    }
+
+    function isOptionalHex(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val.size() == 0 || val.matches('^[a-f0-9]+$'));
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerifiedUser() && request.auth.uid == workspaceId;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'businessName', 'bossName', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'businessName', 'bossName', 'currency', 'deskPasscodeHash', 'deskPasscodeSalt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80
+        && data.bossName is string && data.bossName.size() >= 1 && data.bossName.size() <= 80
+        && data.currency in ['$', 'KSh', '£', '€', '₦', 'R', 'UGX', 'TSh']
+        && (!('deskPasscodeHash' in data) || isOptionalHex(data.deskPasscodeHash, 128))
+        && (!('deskPasscodeSalt' in data) || isOptionalHex(data.deskPasscodeSalt, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorker(data, workspaceId) {
+      return data.keys().hasAll(['ownerId', 'workspaceId', 'name', 'workingNumber', 'role', 'dailyRate', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspaceId', 'name', 'workingNumber', 'role', 'dailyRate', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.workingNumber is string && data.workingNumber.size() >= 1 && data.workingNumber.size() <= 20
+        && data.workingNumber.matches('^[a-zA-Z0-9\\-_]+$')
+        && data.role is string && data.role.size() <= 40
+        && isValidNumberRange(data.dailyRate, 0, 10000000)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerSecret(data, workspaceId, workerId) {
+      return data.keys().hasAll(['ownerId', 'workspaceId', 'workerId', 'passwordHash', 'passwordSalt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspaceId', 'workerId', 'passwordHash', 'passwordSalt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.workerId)
+        && data.workerId == workerId
+        && isValidHex(data.passwordHash, 64, 128)
+        && isValidHex(data.passwordSalt, 16, 64)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data, workspaceId) {
+      return data.keys().hasAll(['ownerId', 'workspaceId', 'workerId', 'weekKey', 'dayKey', 'status', 'method', 'note', 'checkedInAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspaceId', 'workerId', 'weekKey', 'dayKey', 'status', 'method', 'note', 'checkedInAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.workerId)
+        && isValidWeekKey(data.weekKey)
+        && data.dayKey in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+        && data.status in ['present', 'half_day', 'absent']
+        && data.method in ['password', 'boss_manual']
+        && data.note is string && data.note.size() <= 160
+        && data.checkedInAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklyPayrollEntry(data, workspaceId) {
+      return data.keys().hasAll(['ownerId', 'workspaceId', 'workerId', 'weekKey', 'daysWorked', 'dailyRateSnapshot', 'basePay', 'bonus', 'deductions', 'netPay', 'paid', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspaceId', 'workerId', 'weekKey', 'daysWorked', 'dailyRateSnapshot', 'basePay', 'bonus', 'deductions', 'netPay', 'paid', 'note', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.workerId)
+        && isValidWeekKey(data.weekKey)
+        && isValidNumberRange(data.daysWorked, 0, 6)
+        && isValidNumberRange(data.dailyRateSnapshot, 0, 10000000)
+        && isValidNumberRange(data.basePay, 0, 60000000)
+        && isValidNumberRange(data.bonus, 0, 10000000)
+        && isValidNumberRange(data.deductions, 0, 10000000)
+        && isValidNumberRange(data.netPay, 0, 70000000)
+        && data.paid is bool
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isWorkspaceOwner(workspaceId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWorkspaceOwner(workspaceId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'bossName', 'currency', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['deskPasscodeHash', 'deskPasscodeSalt', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'bossName', 'currency', 'deskPasscodeHash', 'deskPasscodeSalt', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+      // Public worker roster (no credentials stored here)
+      match /workers/{workerId} {
+        allow get: if isValidId(workspaceId) && isValidId(workerId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(workerId)
+          && isValidWorker(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(workerId)
+          && isValidWorker(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'workingNumber', 'role', 'dailyRate', 'active', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(workspaceId) && isValidId(workerId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Isolated credential records (salted PBKDF2 password hashes only)
+      match /workerSecrets/{workerId} {
+        allow get: if isValidId(workspaceId) && isValidId(workerId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(workerId)
+          && isValidWorkerSecret(incoming(), workspaceId, workerId)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/workers/$(workerId));
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(workerId)
+          && isValidWorkerSecret(incoming(), workspaceId, workerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workerId == existing().workerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'passwordSalt', 'updatedAt']);
+
+        allow delete: if isValidId(workspaceId) && isValidId(workerId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Daily Monday-Saturday attendance records
+      match /attendance/{attendanceId} {
+        allow get: if isValidId(workspaceId) && isValidId(attendanceId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(attendanceId)
+          && isValidAttendanceRecord(incoming(), workspaceId)
+          && incoming().checkedInAt == request.time
+          && incoming().updatedAt == request.time
+          && attendanceId == (incoming().weekKey + '_' + incoming().workerId + '_' + incoming().dayKey)
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/workers/$(incoming().workerId));
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(attendanceId)
+          && isValidAttendanceRecord(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workerId == existing().workerId
+          && incoming().weekKey == existing().weekKey
+          && incoming().dayKey == existing().dayKey
+          && incoming().checkedInAt == existing().checkedInAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'method', 'note', 'updatedAt']);
+
+        allow delete: if isValidId(workspaceId) && isValidId(attendanceId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Weekly wage calculations & payout status
+      match /weeklyPayrollEntries/{entryId} {
+        allow get: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceOwner(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(entryId)
+          && isValidWeeklyPayrollEntry(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && entryId == (incoming().weekKey + '_' + incoming().workerId)
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/workers/$(incoming().workerId));
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(entryId)
+          && isValidWeeklyPayrollEntry(incoming(), workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().workerId == existing().workerId
+          && incoming().weekKey == existing().weekKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (existing().paid == false && incoming().diff(existing()).affectedKeys().hasOnly(['daysWorked', 'dailyRateSnapshot', 'basePay', 'bonus', 'deductions', 'netPay', 'paid', 'note', 'updatedAt']))
+            || (existing().paid == false && incoming().diff(existing()).affectedKeys().hasOnly(['bonus', 'deductions', 'netPay', 'daysWorked', 'dailyRateSnapshot', 'basePay', 'note', 'updatedAt']))
+            || incoming().diff(existing()).affectedKeys().hasOnly(['paid', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceOwner(workspaceId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

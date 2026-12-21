@@ -1,0 +1,6 @@
+{
+  "name": "WorkLine",
+  "description": "Boss-managed worker lineup with daily Monday to Saturday password check-in and automated weekly wage calculation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
